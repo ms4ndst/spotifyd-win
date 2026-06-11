@@ -37,6 +37,25 @@ reused on subsequent runs.
 This opens your browser. After you approve, a token is written under
 `%APPDATA%\spotifyd-win\cache\oauth`.
 
+### If `authenticate` errors with `Auth code param not found in URI .../v1/models`
+
+That's not us — librespot-oauth's listener takes the **first** incoming TCP
+connection on the callback port and treats it as Spotify's redirect. If you
+have an OpenAI-compatible local LLM server running (LM Studio, Ollama, vLLM,
+…) or a VS Code / browser extension that probes `127.0.0.1:8000/v1/models`
+to discover models, it'll steal the redirect the instant our listener appears
+and the OAuth flow aborts.
+
+The default callback port is `8898` for exactly this reason. If something on
+your machine *also* probes 8898, pick another:
+
+```powershell
+.\spotifyd-win.exe authenticate --oauth-port 17777
+```
+
+Spotify's PKCE flow accepts any `127.0.0.1:<port>` redirect for the librespot
+client ID, so any free port works.
+
 ## Running in the foreground
 
 ```powershell

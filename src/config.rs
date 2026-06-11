@@ -194,8 +194,12 @@ pub enum ExecutionMode {
     /// Run an interactive OAuth flow and cache the credentials
     #[command(visible_alias = "auth")]
     Authenticate {
-        /// Local TCP port for the OAuth redirect
-        #[arg(long, default_value_t = 8000)]
+        /// Local TCP port for the OAuth redirect.
+        /// Defaults to 8898 to avoid clashing with OpenAI-compatible local LLM
+        /// servers (LM Studio, Ollama, etc.) that probe `127.0.0.1:8000/v1/*`
+        /// the moment a listener appears there — they steal the redirect and
+        /// the auth flow aborts with "Auth code param not found".
+        #[arg(long, default_value_t = 8898)]
         oauth_port: u16,
     },
     /// Register this binary as a Windows Service

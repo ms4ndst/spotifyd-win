@@ -55,10 +55,21 @@ pub(crate) fn run_oauth(mut cli_config: CliConfig, oauth_port: u16) -> eyre::Res
     .wrap_err("OAuth client creation failed")?;
 
     Runtime::new().unwrap().block_on(async move {
-        let token = oauth_client.get_access_token_async().await?;
+        let token = oauth_client.get_access_token_async().await
+            .map_err(|e| eyre::eyre!("OAuth flow failed: {e}"))
+            .with_note(|| {
+                format!(
+                    "If the error mentions `/v1/models` or another unexpected path, another \
+                     local service (LM Studio, Ollama, an AI-assistant extension, …) is probing \
+                     the OAuth callback port and stealing the redirect. Retry with a different \
+                     port: `spotifyd-win authenticate --oauth-port {oauth_port_alt}`",
+                    oauth_port_alt = oauth_port.wrapping_add(1),
+                )
+            })?;
         let creds = Credentials::with_access_token(token.access_token);
         let session = Session::new(session_config, Some(cache));
         session.connect(creds, true).await
+            .map_err(|e| eyre::eyre!("Token validation against Spotify failed: {e}"))
     })?;
 
     info!("Login successful — spotifyd-win is ready to run.");
