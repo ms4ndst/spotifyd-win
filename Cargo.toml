@@ -1,0 +1,67 @@
+[package]
+name = "spotifyd-win"
+description = "A Spotify Connect daemon for Windows, inspired by spotifyd"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+rust-version = "1.88"
+
+[[bin]]
+name = "spotifyd-win"
+path = "src/main.rs"
+
+[dependencies]
+chrono = "0.4"
+clap = { version = "4.5", features = ["derive"] }
+color-eyre = "0.6"
+directories = "6.0"
+fern = { version = "0.7", features = ["colored"] }
+futures = "0.3"
+gethostname = "1.0"
+hex = "0.4"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_ignored = "0.1"
+sha-1 = "0.10"
+thiserror = "2"
+time = { version = "0.3", default-features = false, features = ["formatting"] }
+tokio = { version = "1.44", features = ["signal", "rt-multi-thread", "process", "io-std", "sync", "macros", "time"] }
+tokio-stream = "0.1"
+toml = "0.9"
+url = "2"
+
+librespot-audio = { version = "0.8", default-features = false }
+librespot-core = "0.8"
+librespot-connect = "0.8"
+librespot-discovery = "0.8"
+librespot-metadata = "0.8"
+librespot-oauth = "0.8"
+librespot-playback = { version = "0.8", default-features = false, features = ["rodio-backend"] }
+librespot-protocol = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+windows-service = "0.7"
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+# librespot 0.8.0's build.rs is broken against newer `vergen-lib` releases.
+# Point at git HEAD where librespot pins `vergen = "=9.0.6"` directly — the
+# registry serves that exact version, and cargo resolves vergen-gitcl 1.0.8's
+# `^9.0.6` requirement to the same 9.0.6.
+[patch.crates-io]
+librespot-audio = { git = "https://github.com/librespot-org/librespot" }
+librespot-core = { git = "https://github.com/librespot-org/librespot" }
+librespot-connect = { git = "https://github.com/librespot-org/librespot" }
+librespot-discovery = { git = "https://github.com/librespot-org/librespot" }
+librespot-metadata = { git = "https://github.com/librespot-org/librespot" }
+librespot-oauth = { git = "https://github.com/librespot-org/librespot" }
+librespot-playback = { git = "https://github.com/librespot-org/librespot" }
+librespot-protocol = { git = "https://github.com/librespot-org/librespot" }
+# Pin vergen workspace to the snapshot where vergen_gitcl_1.0.8 was tagged —
+# at that commit vergen=9.0.6 and vergen-gitcl=1.0.8 line up, so librespot's
+# `vergen = "=9.0.6"` and `vergen-gitcl ^1.0.8` both resolve.
+vergen = { git = "https://github.com/rustyhorde/vergen", tag = "vergen_gitcl_1.0.8" }
+vergen-gitcl = { git = "https://github.com/rustyhorde/vergen", tag = "vergen_gitcl_1.0.8" }
+vergen-lib = { git = "https://github.com/rustyhorde/vergen", tag = "vergen_gitcl_1.0.8" }
