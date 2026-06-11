@@ -91,9 +91,9 @@ template. Every config key can also be set as a CLI flag — run
 
 ## Companion app
 
-[**spotagen**](https://github.com/ms4ndst/spotagen) — a great terminal UI that
-pairs nicely with this daemon: drive `spotifyd-win` from your terminal without
-leaving the shell.
+[**spotiTermy**](https://github.com/ms4ndst/spotiTermy) — a great terminal UI
+that pairs nicely with this daemon: drive `spotifyd-win` from your terminal
+without leaving the shell.
 
 ## Caveats
 
