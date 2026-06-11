@@ -89,6 +89,12 @@ Optional TOML file at `%APPDATA%\spotifyd-win\spotifyd-win.conf`, or pass
 template. Every config key can also be set as a CLI flag — run
 `spotifyd-win --help`.
 
+## Companion app
+
+[**spotagen**](https://github.com/ms4ndst/spotagen) — a great terminal UI that
+pairs nicely with this daemon: drive `spotifyd-win` from your terminal without
+leaving the shell.
+
 ## Caveats
 
 - **No MPRIS-equivalent yet.** Windows Media controls / SMTC integration is on
