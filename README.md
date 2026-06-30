@@ -42,19 +42,60 @@ The shortest path from `cargo build --release` to "music plays when I pick
 the device in Spotify":
 
 ```powershell
-# 1. install the binary to a stable per-user path (out of target\release).
-#    This is what the autostart will point at, and it's the path you want
-#    to allowlist with any AV/EDR you have to talk to.
+cargo build --release
+
+# first time only — run from an elevated PowerShell so the browser-based
+# OAuth flow can write its token into C:\ProgramData. Subsequent runs can
+# be non-elevated; the script will detect the existing cache and skip auth.
+.\install.ps1
+```
+
+`install.ps1` does the full setup in one shot:
+
+1. copies the freshly-built binary into `%LOCALAPPDATA%\Programs\spotifyd-win\`
+   (a stable per-user path, out of `target\release\` — friendlier to EDR
+   reputation engines and easier to point an exclusion at)
+2. runs the OAuth flow if no cached credentials are found
+3. registers a hidden, restart-on-fail Scheduled Task that launches the
+   windowless exe at every logon in your interactive session
+4. starts the task and reports `LastTaskResult` (`267009` / `0x41301` =
+   running successfully)
+
+The script is idempotent — re-run it after each `cargo build --release` to
+roll out a new binary; it stops the running daemon, swaps the exe, and
+restarts the task. Useful flags:
+
+```powershell
+.\install.ps1 -Uninstall    # stop, unregister, delete install dir (cache kept)
+.\install.ps1 -SkipAuth     # don't run OAuth even if no cache exists
+.\install.ps1 -ForceAuth    # re-run OAuth even if cache exists
+.\install.ps1 -CachePath  '<path>'   # override default C:\ProgramData\spotifyd-win\cache
+.\install.ps1 -InstallDir '<path>'   # override default %LOCALAPPDATA%\Programs\spotifyd-win
+```
+
+Manage the task directly with the usual cmdlets:
+
+```powershell
+Get-ScheduledTask spotifyd-win | Get-ScheduledTaskInfo   # status / last result
+Stop-ScheduledTask  -TaskName spotifyd-win               # graceful stop signal
+Start-ScheduledTask -TaskName spotifyd-win               # start now
+```
+
+### What `install.ps1` does, by hand
+
+If you don't trust scripts or want to deploy from a non-cloneable context,
+the equivalent manual steps are:
+
+```powershell
+# 1. stable install path
 $dst = "$env:LOCALAPPDATA\Programs\spotifyd-win"
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 Copy-Item ".\target\release\spotifyd-win.exe" -Destination $dst -Force
 
-# 2. authenticate once - browser opens, approve as your Spotify user.
-#    Use an *elevated* PowerShell so the write to C:\ProgramData succeeds.
+# 2. authenticate (elevated PowerShell)
 & "$dst\spotifyd-win.exe" authenticate --cache-path "C:\ProgramData\spotifyd-win\cache"
 
-# 3. register an at-logon Scheduled Task (non-elevated PowerShell).
-#    Launches the windowless exe directly in your interactive session.
+# 3. Scheduled Task at logon (non-elevated PowerShell)
 $exe       = "$env:LOCALAPPDATA\Programs\spotifyd-win\spotifyd-win.exe"
 $action    = New-ScheduledTaskAction -Execute $exe `
                 -Argument '--cache-path "C:\ProgramData\spotifyd-win\cache"'
@@ -70,25 +111,12 @@ Register-ScheduledTask -TaskName "spotifyd-win" `
     -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
     -Description "Headless Spotify Connect endpoint" -Force
 
-# 4. start it now without logging out
 Start-ScheduledTask -TaskName "spotifyd-win"
 ```
 
-`C:\ProgramData\spotifyd-win\cache` is a path readable by both your user and
-`LocalSystem`, which makes it interchangeable with the service-mode install
-later if you ever want to switch.
-
-Manage the task with the usual cmdlets:
-
-```powershell
-Get-ScheduledTask spotifyd-win | Get-ScheduledTaskInfo   # status / last result
-Stop-ScheduledTask  -TaskName spotifyd-win               # graceful stop signal
-Start-ScheduledTask -TaskName spotifyd-win               # start now
-Unregister-ScheduledTask -TaskName spotifyd-win -Confirm:$false   # remove
-```
-
-A `LastTaskResult` of `267009` (`0x41301`) means the task is currently running —
-this is success, not an error.
+`C:\ProgramData\spotifyd-win\cache` is readable by both your user and
+`LocalSystem`, which keeps the cache compatible with a future service-mode
+install if you ever want to switch.
 
 ## First-time login
 
