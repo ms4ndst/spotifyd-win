@@ -1,3 +1,5 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use crate::config::{APP_NAME, CliConfig, ExecutionMode};
 use clap::Parser;
 use color_eyre::eyre::{self, Context};
@@ -72,7 +74,77 @@ pub(crate) fn setup_logger(log_target: LogTarget, verbose: u8) -> eyre::Result<(
     logger.apply().wrap_err("logger init failed")
 }
 
+// Built with `windows_subsystem = "windows"` so Task Scheduler / Startup-folder
+// launches don't allocate a console window. When launched from a terminal we
+// reattach to the parent's console so `authenticate`, `--help`, and foreground
+// runs still produce visible output.
+#[cfg(windows)]
+fn attach_parent_console() {
+    use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    };
+    use windows_sys::Win32::System::Console::{
+        ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_ERROR_HANDLE,
+        STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, SetStdHandle,
+    };
+
+    unsafe fn handle_is_unset(std_handle: u32) -> bool {
+        let h = unsafe { GetStdHandle(std_handle) };
+        h.is_null() || h == INVALID_HANDLE_VALUE
+    }
+
+    unsafe {
+        if AttachConsole(ATTACH_PARENT_PROCESS) == 0 {
+            return;
+        }
+        let need_out = handle_is_unset(STD_OUTPUT_HANDLE);
+        let need_err = handle_is_unset(STD_ERROR_HANDLE);
+        let need_in = handle_is_unset(STD_INPUT_HANDLE);
+        if !(need_out || need_err || need_in) {
+            return;
+        }
+        let conout: Vec<u16> = "CONOUT$\0".encode_utf16().collect();
+        let conin: Vec<u16> = "CONIN$\0".encode_utf16().collect();
+        if need_out || need_err {
+            let out = CreateFileW(
+                conout.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                0,
+                std::ptr::null_mut(),
+            );
+            if out != INVALID_HANDLE_VALUE {
+                if need_out {
+                    SetStdHandle(STD_OUTPUT_HANDLE, out);
+                }
+                if need_err {
+                    SetStdHandle(STD_ERROR_HANDLE, out);
+                }
+            }
+        }
+        if need_in {
+            let inp = CreateFileW(
+                conin.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                0,
+                std::ptr::null_mut(),
+            );
+            if inp != INVALID_HANDLE_VALUE {
+                SetStdHandle(STD_INPUT_HANDLE, inp);
+            }
+        }
+    }
+}
+
 fn main() -> eyre::Result<()> {
+    #[cfg(windows)]
+    attach_parent_console();
     color_eyre::install().wrap_err("error reporting init failed")?;
     let cli_config = CliConfig::parse();
 

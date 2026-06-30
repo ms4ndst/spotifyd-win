@@ -41,6 +41,7 @@ librespot-protocol = "0.8"
 
 [target.'cfg(windows)'.dependencies]
 windows-service = "0.7"
+windows-sys = { version = "0.59", features = ["Win32_System_Console", "Win32_Storage_FileSystem", "Win32_Foundation", "Win32_Security"] }
 
 [profile.release]
 lto = true
